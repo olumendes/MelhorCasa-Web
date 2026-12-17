@@ -192,8 +192,26 @@ export default function Carteira() {
         </form>
       )}
 
-      <p className="mt-6 text-xs text-muted-foreground md:hidden">Deslize a tabela para o lado para ver detalhes e ações.</p>
-      <div className="mt-2 overflow-x-auto rounded-2xl border border-casa-sand bg-white md:mt-6">
+      <div className="mt-6 space-y-3 md:hidden">
+        {visible.map((property) => (
+          <article key={property.id} className="rounded-2xl border border-casa-sand bg-white p-4">
+            <p className="font-medium">{property.nome}</p>
+            <p className="text-sm text-muted-foreground">{propertyPlace(property)}</p>
+            <p className="mt-1">{formatBRL(property.valorCentavos)}</p>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" onClick={async () => {
+                await api(`/api/properties/${property.id}/reactions`, { method: "POST", body: JSON.stringify({ kind: "like" }) });
+                await load();
+              }}>Curtir</Button>
+              <Button size="sm" variant="outline" onClick={async () => {
+                await api(`/api/properties/${property.id}/reactions`, { method: "POST", body: JSON.stringify({ kind: "dislike" }) });
+                await load();
+              }}>Rejeitar</Button>
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className="mt-6 hidden overflow-x-auto rounded-2xl border border-casa-sand bg-white md:block">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b text-muted-foreground">
             <tr>
@@ -221,6 +239,29 @@ export default function Carteira() {
                     {likes > 0 && `${likes} curtida${likes > 1 ? "s" : ""} `}
                     {matched && "Match "}
                     <span className="text-muted-foreground">{property.origin === "caixa" ? "Caixa" : "Carteira"}</span>
+                    <div className="mt-2 flex gap-2">
+                      <Button
+                        size="sm"
+                        variant={data?.reactions.some((reaction) => reaction.propertyId === property.id && reaction.userId === me?.user.id && reaction.kind === "like") ? "default" : "outline"}
+                        onClick={async () => {
+                          await api(`/api/properties/${property.id}/reactions`, { method: "POST", body: JSON.stringify({ kind: "like" }) });
+                          await load();
+                        }}
+                      >
+                        Curtir
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          await api(`/api/properties/${property.id}/reactions`, { method: "POST", body: JSON.stringify({ kind: "dislike" }) });
+                          toast.success("Imóvel rejeitado");
+                          await load();
+                        }}
+                      >
+                        Rejeitar
+                      </Button>
+                    </div>
                   </td>
                   {owner && (
                     <td className="px-3 py-3">

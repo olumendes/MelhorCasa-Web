@@ -86,6 +86,8 @@ describe("dinheiro, perfil e importação", () => {
     expect(hasAccess("active", null)).toBe(true);
     expect(hasAccess("trial", new Date(Date.now() + 86_400_000).toISOString())).toBe(true);
     expect(hasAccess("trial", "2000-01-01T00:00:00.000Z")).toBe(false);
+    expect(hasAccess("pending", null)).toBe(false);
+    expect(hasAccess("blocked", null)).toBe(false);
     expect(hasAccess("canceled", null)).toBe(false);
     expect(hasAccess("past_due", null)).toBe(false);
   });

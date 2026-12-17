@@ -348,14 +348,13 @@ export async function registerOwner(db: SqlDb, input: Record<string, unknown>, a
   const existing = await db.get(`SELECT id FROM users WHERE email = ?`, [email]);
   if (existing) throw new HttpError(409, "Já existe uma conta com este e-mail");
 
-  const pending = await db.get<Row>(`SELECT * FROM pending_subscriptions WHERE email = ?`, [email]);
-  let status: SubscriptionStatus = "trial";
-  let trialEndsAt: string | null = new Date(Date.now() + PLAN.trialDays * 864e5).toISOString();
+  const paid = await db.get<Row>(`SELECT * FROM pending_subscriptions WHERE email = ?`, [email]);
+  let status: SubscriptionStatus = adminEmails.includes(email) ? "active" : "pending";
+  let trialEndsAt: string | null = null;
   let subscriber: string | null = null;
-  if (pending?.status === "active" || pending?.status === "past_due" || pending?.status === "canceled") {
-    status = pending.status;
-    trialEndsAt = null;
-    subscriber = pending.subscriber_code || null;
+  if (paid?.status === "active" || paid?.status === "past_due" || paid?.status === "canceled") {
+    status = paid.status;
+    subscriber = paid.subscriber_code || null;
     await db.run(`DELETE FROM pending_subscriptions WHERE email = ?`, [email]);
   }
 
@@ -370,6 +369,58 @@ export async function registerOwner(db: SqlDb, input: Record<string, unknown>, a
   const auth = await authenticate(db, token, adminEmails);
   if (!auth) throw new HttpError(500, "Não foi possível abrir a sessão");
   return { ...auth, token };
+}
+
+export interface AdminAccountRow {
+  id: string;
+  accountName: string;
+  ownerName: string;
+  email: string;
+  status: SubscriptionStatus;
+  trialEndsAt: string | null;
+  createdAt: string;
+  access: boolean;
+}
+
+export async function listAccountsForAdmin(db: SqlDb, auth: AuthContext): Promise<AdminAccountRow[]> {
+  if (!auth.isAdmin) throw new HttpError(403, "Sem acesso a estes cadastros");
+  const rows = await db.all<Row>(
+    `SELECT a.id, a.name AS account_name, a.subscription_status, a.trial_ends_at, a.created_at, u.name AS owner_name, u.email
+     FROM accounts a
+     JOIN users u ON u.account_id = a.id AND u.role = 'owner'
+     ORDER BY CASE a.subscription_status WHEN 'pending' THEN 0 WHEN 'blocked' THEN 1 ELSE 2 END, a.created_at DESC`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    accountName: row.account_name,
+    ownerName: row.owner_name,
+    email: row.email,
+    status: row.subscription_status,
+    trialEndsAt: row.trial_ends_at ?? null,
+    createdAt: row.created_at,
+    access: hasAccess(row.subscription_status, row.trial_ends_at ?? null),
+  }));
+}
+
+export async function setAccountAccess(db: SqlDb, auth: AuthContext, accountId: string, action: string): Promise<AdminAccountRow> {
+  if (!auth.isAdmin) throw new HttpError(403, "Sem acesso a estes cadastros");
+  const current = await db.get<Row>(`SELECT id FROM accounts WHERE id = ?`, [accountId]);
+  if (!current) throw new HttpError(404, "Cadastro não encontrado");
+  if (action === "trial") {
+    const ends = new Date(Date.now() + PLAN.trialDays * 864e5).toISOString();
+    await db.run(`UPDATE accounts SET subscription_status = 'trial', trial_ends_at = ? WHERE id = ?`, [ends, accountId]);
+  } else if (action === "active") {
+    await db.run(`UPDATE accounts SET subscription_status = 'active' WHERE id = ?`, [accountId]);
+  } else if (action === "block") {
+    if (accountId === auth.account.id) throw new HttpError(400, "Você não pode bloquear a própria conta");
+    await db.run(`UPDATE accounts SET subscription_status = 'blocked', trial_ends_at = NULL WHERE id = ?`, [accountId]);
+  } else {
+    throw new HttpError(400, "Ação inválida");
+  }
+  const rows = await listAccountsForAdmin(db, auth);
+  const updated = rows.find((row) => row.id === accountId);
+  if (!updated) throw new HttpError(404, "Cadastro não encontrado");
+  return updated;
 }
 
 export async function login(db: SqlDb, input: Record<string, unknown>, adminEmails: string[]): Promise<AuthContext & { token: string }> {

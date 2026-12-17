@@ -15,7 +15,9 @@ npm run dev
 
 Abra http://localhost:8081.
 
-Na primeira vez o servidor cria `data/melhor-casa.sqlite` (fora do Git) e uma conta de demonstração, só neste modo de desenvolvimento:
+Um cadastro novo fica **pendente** e não entra na ferramenta. A tela pede o acesso no WhatsApp do Luan. Quem está em `ADMIN_EMAILS` (e o e-mail `oluanmendes@gmail.com`, mesmo sem a variável) vê o painel Acessos para iniciar o teste de 14 dias, ativar o plano ou bloquear.
+
+Na primeira vez o servidor cria `data/melhor-casa.sqlite` (fora do Git) e uma conta de demonstração já liberada, só neste modo de desenvolvimento:
 
 | Quem | E-mail | Senha |
 | --- | --- | --- |
@@ -59,7 +61,8 @@ Copie `.env.example` para `.env`. O Vite lê esse arquivo no `npm run dev` e nã
 | `HOTMART_CHECKOUT_URL` | servidor e Pages | Link público de pagamento. Aparece em Preços e na Conta. |
 | `HOTMART_HOTTOK` | só no servidor | Segredo do webhook. Sem ele, `/api/webhooks/hotmart` responde 503. |
 | `HOTMART_PRODUCT_ID` | servidor | Opcional. Ignora evento de outro produto. |
-| `ADMIN_EMAILS` | servidor | Quem vê os pedidos de demonstração, separados por vírgula. No `npm run dev`, o e-mail da demonstração já entra nessa lista. |
+| `ADMIN_EMAILS` | servidor | Outros e-mails que liberam cadastros, separados por vírgula. `oluanmendes@gmail.com` entra sempre. No `npm run dev`, a conta de demonstração também é admin. |
+| `WHATSAPP_ACCESS_NUMBER` | servidor | Número do WhatsApp do pedido de acesso, só dígitos. Padrão `5531988131611`. |
 | `SEED_DEMO` | servidor | Só para um banco de teste. Não use no site público. |
 
 No Cloudflare Pages, as mesmas chaves ficam em Settings → Variables and Secrets. `HOTMART_HOTTOK` deve ser secret. As outras podem ser texto simples. Não grave esses valores no código.
@@ -68,8 +71,8 @@ No Cloudflare Pages, as mesmas chaves ficam em Settings → Variables and Secret
 
 A Hotmart permite cadastro de pessoa física. O fluxo previsto:
 
-1. A pessoa cria a conta no Melhor Casa (teste de 14 dias).
-2. Ela paga no link da Hotmart, com o mesmo e-mail do cadastro.
+1. A pessoa cria a conta no Melhor Casa. Ela fica pendente e pede acesso no WhatsApp.
+2. O admin libera o teste de 14 dias ou ativa o plano. Se ela pagar na Hotmart com o mesmo e-mail, o webhook também ativa a conta.
 3. A Hotmart envia um POST para `https://SEU-DOMINIO/api/webhooks/hotmart` com o cabeçalho `X-HOTMART-HOTTOK`.
 4. `PURCHASE_APPROVED`, `PURCHASE_COMPLETE` e `SUBSCRIPTION_RENEWAL` marcam a conta como ativa.
 5. `PURCHASE_CANCELED`, `PURCHASE_REFUNDED`, `PURCHASE_CHARGEBACK`, `PURCHASE_PROTEST` e `SUBSCRIPTION_CANCELLATION` cancelam o acesso.
@@ -93,7 +96,7 @@ Isto ainda não foi publicado. Se o projeto `melhorcasa` já publica o branch `m
    - Node: 22 (`NODE_VERSION=22`, se o painel pedir)
 5. A pasta `functions/` na raiz vira a API. O arquivo `public/_redirects` manda as outras rotas para o `index.html`.
 6. Grave as variáveis da tabela acima. Não defina `SEED_DEMO`.
-7. O banco vazio cria as tabelas na primeira visita. Não há passo manual de SQL.
+7. O banco vazio cria as tabelas na primeira visita. Não há passo manual de SQL. O binding `DB` é lido em cada requisição, tanto no D1 quanto no SQLite de Durable Object do Worker de teste.
 
 Deploy manual, quando você quiser:
 

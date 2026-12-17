@@ -17,6 +17,27 @@ function app() {
   });
 }
 
+async function register(api: ReturnType<typeof app>, name: string, email: string, password = "senha-segura", accountName = name) {
+  return jsonBody(await api.request("/api/auth/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, email, password, accountName }),
+  }));
+}
+
+async function grant(api: ReturnType<typeof app>, adminToken: string, email: string, action = "trial") {
+  const listed = await jsonBody(await api.request("/api/admin/accounts", { headers: { authorization: `Bearer ${adminToken}` } }));
+  const account = listed.accounts.find((item: { email: string }) => item.email === email);
+  expect(account).toBeTruthy();
+  const response = await api.request(`/api/admin/accounts/${account.id}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${adminToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ action }),
+  });
+  expect(response.status).toBe(200);
+  return jsonBody(response);
+}
+
 describe("API multi-tenant", () => {
   it("cadastra, isola carteiras e não devolve senha", async () => {
     const api = app();
@@ -30,8 +51,21 @@ describe("API multi-tenant", () => {
     expect(created.headers.get("set-cookie")).toContain("HttpOnly");
     expect(JSON.stringify(ana)).not.toContain("pbkdf2");
     expect(ana.user.password).toBeUndefined();
-    expect(ana.account.status).toBe("trial");
-    expect(ana.account.access).toBe(true);
+    expect(ana.account.status).toBe("pending");
+    expect(ana.account.access).toBe(false);
+    const blockedCreate = await api.request("/api/properties", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${ana.token}` },
+      body: JSON.stringify({ nome: "Ainda não" }),
+    });
+    expect(blockedCreate.status).toBe(402);
+
+    const dono = await register(api, "Dono", "dono@example.com");
+    expect(dono.account.status).toBe("active");
+    expect(dono.isAdmin).toBe(true);
+    const released = await grant(api, dono.token, "ana@example.com", "trial");
+    expect(released.account.status).toBe("trial");
+    expect(released.account.access).toBe(true);
 
     const property = await api.request("/api/properties", {
       method: "POST",
@@ -41,12 +75,9 @@ describe("API multi-tenant", () => {
     expect(property.status).toBe(201);
     const { property: home } = await jsonBody(property);
 
-    const other = await api.request("/api/auth/register", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Bruno Lima", email: "bruno@example.com", password: "outra-senha", accountName: "Bruno" }),
-    });
-    const bruno = await jsonBody(other);
+    const bruno = await register(api, "Bruno Lima", "bruno@example.com", "outra-senha", "Bruno");
+    expect(bruno.account.status).toBe("pending");
+    await grant(api, dono.token, "bruno@example.com", "trial");
     const hidden = await jsonBody(await api.request("/api/properties", { headers: { authorization: `Bearer ${bruno.token}` } }));
     expect(hidden.properties).toEqual([]);
     const denied = await api.request(`/api/properties/${home.id}/reactions`, {
@@ -71,11 +102,9 @@ describe("API multi-tenant", () => {
 
   it("faz match entre corretor e cliente e importa linha da Caixa", async () => {
     const api = app();
-    const ana = await jsonBody(await api.request("/api/auth/register", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Ana Correia", email: "ana@example.com", password: "senha-segura", accountName: "Ana Imóveis" }),
-    }));
+    const dono = await register(api, "Dono", "dono@example.com");
+    const ana = await register(api, "Ana Correia", "ana@example.com", "senha-segura", "Ana Imóveis");
+    await grant(api, dono.token, "ana@example.com", "active");
     const auth = { authorization: `Bearer ${ana.token}`, "content-type": "application/json" };
     const client = await jsonBody(await api.request("/api/clients", {
       method: "POST",
@@ -221,6 +250,7 @@ describe("API multi-tenant", () => {
     const api = createApp(openMemoryDatabase(), { seedDemo: true, hotmartHottok: "segredo-teste" });
     const local = await jsonBody(await api.request("http://localhost/api/config"));
     expect(local.demo.email).toBe(DEMO.email);
+    expect(local.whatsappNumber).toBe("5531988131611");
     const remote = await jsonBody(await api.request("http://example.com/api/config"));
     expect(remote.demo).toBeNull();
     expect(JSON.stringify(remote)).not.toContain(DEMO.password);
@@ -245,5 +275,25 @@ describe("API multi-tenant", () => {
     expect(clientView.properties.every((property: { notas: string }) => property.notas === "")).toBe(true);
     const unconfigured = createApp(openMemoryDatabase(), {});
     expect((await unconfigured.request("/api/webhooks/hotmart", { method: "POST", headers: { "content-type": "application/json", "x-hotmart-hottok": "x" }, body: "{}" })).status).toBe(503);
+  });
+
+  it("admin libera teste e também pode bloquear", async () => {
+    const api = app();
+    const dono = await register(api, "Dono", "dono@example.com");
+    const ana = await register(api, "Ana Correia", "ana@example.com");
+    await grant(api, dono.token, "ana@example.com", "trial");
+    const during = await jsonBody(await api.request("/api/auth/me", { headers: { authorization: `Bearer ${ana.token}` } }));
+    expect(during.account.access).toBe(true);
+    expect(during.account.trialEndsAt).toBeTruthy();
+    await grant(api, dono.token, "ana@example.com", "block");
+    const after = await jsonBody(await api.request("/api/auth/me", { headers: { authorization: `Bearer ${ana.token}` } }));
+    expect(after.account.status).toBe("blocked");
+    expect(after.account.access).toBe(false);
+    const selfBlock = await api.request(`/api/admin/accounts/${dono.account.id}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${dono.token}`, "content-type": "application/json" },
+      body: JSON.stringify({ action: "block" }),
+    });
+    expect(selfBlock.status).toBe(400);
   });
 });

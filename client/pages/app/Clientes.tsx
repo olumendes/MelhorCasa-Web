@@ -31,7 +31,8 @@ export default function Clientes() {
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     try {
       await api("/api/clients", {
         method: "POST",
@@ -51,7 +52,7 @@ export default function Clientes() {
           },
         }),
       });
-      event.currentTarget.reset();
+      formEl.reset();
       toast.success("Cliente cadastrado. Passe a senha para ele entrar.");
       await load();
     } catch (error) {

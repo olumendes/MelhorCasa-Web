@@ -14,6 +14,7 @@ import Precos from "./pages/Precos";
 import Entrar from "./pages/Entrar";
 import Cadastrar from "./pages/Cadastrar";
 import NotFound from "./pages/NotFound";
+import Acesso from "./pages/Acesso";
 
 const Carteira = lazy(() => import("./pages/app/Carteira"));
 const Match = lazy(() => import("./pages/app/Match"));
@@ -24,6 +25,7 @@ const Alertas = lazy(() => import("./pages/app/Alertas"));
 const Cofrinho = lazy(() => import("./pages/app/Cofrinho"));
 const Clientes = lazy(() => import("./pages/app/Clientes"));
 const Conta = lazy(() => import("./pages/app/Conta"));
+const Acessos = lazy(() => import("./pages/app/Acessos"));
 
 const queryClient = new QueryClient();
 
@@ -40,6 +42,7 @@ const App = () => (
             <Route path="/precos" element={<Precos />} />
             <Route path="/entrar" element={<Entrar />} />
             <Route path="/cadastrar" element={<Cadastrar />} />
+            <Route path="/acesso" element={<Acesso />} />
             <Route path="/app" element={<RequireAuth />}>
               <Route index element={<Carteira />} />
               <Route path="match" element={<Match />} />
@@ -50,6 +53,7 @@ const App = () => (
               <Route path="cofrinho" element={<Cofrinho />} />
               <Route path="clientes" element={<Clientes />} />
               <Route path="conta" element={<Conta />} />
+              <Route path="acessos" element={<Acessos />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

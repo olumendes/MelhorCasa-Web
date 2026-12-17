@@ -1,3 +1,4 @@
+import { DEFAULT_WHATSAPP_NUMBER } from "@shared/contact";
 import { PLAN } from "@shared/plans";
 
 export interface PublicConfig {
@@ -5,6 +6,7 @@ export interface PublicConfig {
   plan: typeof PLAN;
   checkoutUrl: string;
   trialDays: number;
+  whatsappNumber: string;
   demo: null | {
     email: string;
     password: string;
@@ -16,7 +18,7 @@ export interface PublicConfig {
 export async function loadConfig(): Promise<PublicConfig> {
   const response = await fetch("/api/config");
   if (!response.ok) {
-    return { productName: "Melhor Casa", plan: PLAN, checkoutUrl: "", trialDays: PLAN.trialDays, demo: null };
+    return { productName: "Melhor Casa", plan: PLAN, checkoutUrl: "", trialDays: PLAN.trialDays, whatsappNumber: DEFAULT_WHATSAPP_NUMBER, demo: null };
   }
   return response.json();
 }

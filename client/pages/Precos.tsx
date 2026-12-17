@@ -4,6 +4,7 @@ import { PLAN } from "@shared/plans";
 import { loadConfig, type PublicConfig } from "@/lib/config";
 import { usePageTitle } from "@/lib/title";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { Button } from "@/components/ui/button";
 
 export default function Precos() {
@@ -22,20 +23,20 @@ export default function Precos() {
         <p className="mt-4 text-lg text-muted-foreground">{PLAN.summary} Feito para quem vende como pessoa física, com pagamento por link.</p>
         <div className="mt-8 rounded-3xl border border-casa-sand bg-white p-8">
           <p className="font-serif text-6xl">{PLAN.priceLabel}<span className="text-2xl text-muted-foreground">/{PLAN.period}</span></p>
-          <p className="mt-2 text-sm text-muted-foreground">{PLAN.trialDays} dias de teste em qualquer cadastro novo. Sem cobrança dentro do Melhor Casa.</p>
+          <p className="mt-2 text-sm text-muted-foreground">O cadastro fica pendente. Os {PLAN.trialDays} dias de teste começam quando o acesso é liberado. Sem cobrança dentro do Melhor Casa.</p>
           <ul className="mt-6 space-y-2 text-sm">
             {PLAN.features.map((feature) => <li key={feature}>· {feature}</li>)}
           </ul>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild><Link to="/cadastrar">Começar teste grátis</Link></Button>
+            <Button asChild><Link to="/cadastrar">Criar conta</Link></Button>
             {config?.checkoutUrl ? (
               <Button asChild variant="outline"><a href={config.checkoutUrl}>Assinar na Hotmart</a></Button>
             ) : (
               <Button variant="outline" disabled>Checkout em configuração</Button>
             )}
-            <Button asChild className="bg-casa-clay text-white hover:bg-casa-clay/90">
-              <a href="/#demonstracao">Peça uma demonstração</a>
-            </Button>
+            <WhatsAppButton mode="demo" className="bg-casa-clay text-white hover:bg-casa-clay/90">
+              Peça uma demonstração
+            </WhatsAppButton>
           </div>
         </div>
         <p className="mt-6 text-sm text-muted-foreground">

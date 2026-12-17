@@ -14,6 +14,6 @@ export const PLAN = {
     "Alertas quando um imóvel entra no perfil do cliente",
     "Cofrinho para estimar a entrada",
     "Exportação da carteira em Excel",
-    "14 dias de teste",
+    "14 dias de teste, depois que o acesso for liberado",
   ],
 };

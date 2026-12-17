@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
+import { DEFAULT_ADMIN_EMAIL, DEFAULT_WHATSAPP_NUMBER } from "../shared/contact";
 import { PLAN } from "../shared/plans";
 import { safeEqual } from "./crypto";
 import { DEMO } from "./demo";
@@ -21,6 +22,7 @@ import {
   draftFromBody,
   getSavings,
   importProperties,
+  listAccountsForAdmin,
   listAlerts,
   listClients,
   listLeads,
@@ -30,6 +32,7 @@ import {
   markAllAlertsRead,
   registerOwner,
   reorderProperties,
+  setAccountAccess,
   setReaction,
   setSavingsGoal,
   toMe,
@@ -44,6 +47,7 @@ export interface AppOptions {
   hotmartCheckoutUrl?: string;
   hotmartProductId?: string;
   adminEmails?: string;
+  whatsappNumber?: string;
 }
 
 type Env = { Variables: { auth: AuthContext | null } };
@@ -77,8 +81,10 @@ async function readBody(c: { req: { json: () => Promise<unknown> } }): Promise<R
 
 export function createApp(db: SqlDb, options: AppOptions = {}) {
   const adminEmails = parseEmails(options.adminEmails);
+  if (!adminEmails.includes(DEFAULT_ADMIN_EMAIL)) adminEmails.push(DEFAULT_ADMIN_EMAIL);
   if (options.seedDemo && !adminEmails.includes(DEMO.email)) adminEmails.push(DEMO.email);
   const checkoutUrl = options.hotmartCheckoutUrl || "";
+  const whatsappNumber = String(options.whatsappNumber || "").replace(/\D/g, "") || DEFAULT_WHATSAPP_NUMBER;
   const ready = applySchema(db).then(() => (options.seedDemo ? seedDemoData(db, adminEmails) : undefined));
 
   const app = new Hono<Env>();
@@ -120,6 +126,7 @@ export function createApp(db: SqlDb, options: AppOptions = {}) {
       plan: PLAN,
       checkoutUrl,
       trialDays: PLAN.trialDays,
+      whatsappNumber,
       demo: options.seedDemo && local
         ? {
             email: DEMO.email,
@@ -162,6 +169,20 @@ export function createApp(db: SqlDb, options: AppOptions = {}) {
     if (!auth) throw new HttpError(401, "Faça login para continuar");
     if (!auth.isAdmin) throw new HttpError(403, "Sem acesso a estes pedidos");
     return c.json({ leads: await listLeads(db) });
+  });
+
+  app.get("/api/admin/accounts", async (c) => {
+    const auth = c.get("auth");
+    if (!auth) throw new HttpError(401, "Faça login para continuar");
+    return c.json({ accounts: await listAccountsForAdmin(db, auth) });
+  });
+
+  app.post("/api/admin/accounts/:id", async (c) => {
+    const auth = c.get("auth");
+    if (!auth) throw new HttpError(401, "Faça login para continuar");
+    const body = await readBody(c);
+    const account = await setAccountAccess(db, auth, c.req.param("id"), String(body.action || ""));
+    return c.json({ account });
   });
 
   app.post("/api/webhooks/hotmart", async (c) => {
@@ -273,6 +294,7 @@ export function optionsFromEnv(env: object, overrides: Partial<AppOptions> = {})
     hotmartCheckoutUrl: source.HOTMART_CHECKOUT_URL || "",
     hotmartProductId: source.HOTMART_PRODUCT_ID || "",
     adminEmails: source.ADMIN_EMAILS || "",
+    whatsappNumber: source.WHATSAPP_ACCESS_NUMBER || "",
     ...overrides,
   };
 }

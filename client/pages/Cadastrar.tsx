@@ -1,8 +1,8 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { PLAN } from "@shared/plans";
 import { ApiError, api } from "@/lib/api";
+import { pathAfterAuth } from "@/lib/destination";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -14,7 +14,7 @@ export default function Cadastrar() {
   const { loading, me, refresh } = useSession();
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
-  if (!loading && me) return <Navigate to="/app" replace />;
+  if (!loading && me) return <Navigate to={pathAfterAuth(me)} replace />;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,9 +30,10 @@ export default function Cadastrar() {
           password: form.get("password"),
         }),
       });
-      await refresh();
-      toast.success(`Teste de ${PLAN.trialDays} dias iniciado`);
-      navigate("/app");
+      const session = await refresh();
+      if (session?.account.access) toast.success("Conta liberada");
+      else toast.success("Conta criada. Peça a liberação no WhatsApp.");
+      navigate(session ? pathAfterAuth(session) : "/acesso");
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Não foi possível criar a conta");
     } finally {
@@ -45,13 +46,13 @@ export default function Cadastrar() {
       <SiteHeader />
       <main className="mx-auto max-w-md px-4 py-14">
         <h1 className="font-serif text-4xl">Criar conta</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{PLAN.trialDays} dias no plano {PLAN.name}, por {PLAN.priceLabel}/{PLAN.period} depois do teste.</p>
+        <p className="mt-2 text-sm text-muted-foreground">A conta nasce sem acesso à ferramenta. Depois do cadastro, peça a liberação no WhatsApp do Luan.</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-3">
           <Input name="name" required minLength={2} placeholder="Seu nome" aria-label="Seu nome" />
           <Input name="accountName" placeholder="Nome da imobiliária (opcional)" aria-label="Nome da imobiliária" />
           <Input name="email" type="email" required placeholder="E-mail" aria-label="E-mail" />
           <Input name="password" type="password" required minLength={8} placeholder="Senha (mínimo 8)" aria-label="Senha" />
-          <Button type="submit" className="w-full" disabled={pending}>{pending ? "Criando…" : "Começar teste"}</Button>
+          <Button type="submit" className="w-full" disabled={pending}>{pending ? "Criando…" : "Criar conta"}</Button>
         </form>
         <p className="mt-4 text-sm">Já tem conta? <Link className="underline" to="/entrar">Entrar</Link></p>
       </main>

@@ -1,14 +1,11 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
 import { PLAN } from "@shared/plans";
-import { ApiError, api } from "@/lib/api";
 import { loadConfig, type PublicConfig } from "@/lib/config";
 import { usePageTitle } from "@/lib/title";
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
+import { WhatsAppButton, useWhatsappHref } from "@/components/WhatsAppButton";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 
 const AUDIENCES = [
   { title: "Corretor autônomo", text: "Sua carteira, os clientes e o que cada um curtiu — sem depender de portal." },
@@ -19,35 +16,11 @@ const AUDIENCES = [
 export default function Landing() {
   usePageTitle("Melhor Casa");
   const [config, setConfig] = useState<PublicConfig | null>(null);
-  const [sent, setSent] = useState(false);
-  const [pending, setPending] = useState(false);
+  const demoHref = useWhatsappHref("demo");
 
   useEffect(() => {
     loadConfig().then(setConfig).catch(() => setConfig(null));
   }, []);
-
-  async function onDemo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setPending(true);
-    try {
-      await api("/api/leads", {
-        method: "POST",
-        body: JSON.stringify({
-          name: form.get("name"),
-          email: form.get("email"),
-          phone: form.get("phone"),
-          message: form.get("message"),
-          website: form.get("website"),
-        }),
-      });
-      setSent(true);
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Não foi possível enviar");
-    } finally {
-      setPending(false);
-    }
-  }
 
   return (
     <div className="min-h-screen bg-casa-paper text-casa-ink">
@@ -60,9 +33,9 @@ export default function Landing() {
             O Melhor Casa guarda os imóveis que você cadastra ou importa, cruza com o perfil de cada cliente e aponta o match. A lista da Caixa entra pelo arquivo oficial — o produto não varre portal de anúncio.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg"><Link to="/cadastrar">Começar {PLAN.trialDays} dias grátis</Link></Button>
+            <Button asChild size="lg"><Link to="/cadastrar">Criar conta</Link></Button>
             <Button asChild size="lg" variant="outline" className="border-casa-clay text-casa-clay hover:bg-casa-clay hover:text-white">
-              <a href="#demonstracao">Peça uma demonstração</a>
+              <a href={demoHref} target="_blank" rel="noreferrer">Peça uma demonstração</a>
             </Button>
           </div>
         </div>
@@ -114,31 +87,18 @@ export default function Landing() {
       </section>
 
       <section id="demonstracao" className="bg-casa-sand/60 py-14">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-2">
-          <div>
-            <h2 className="font-serif text-3xl">Peça uma demonstração</h2>
-            <p className="mt-3 text-muted-foreground">
-              Conta o tamanho da carteira e se o foco é venda, locação ou leilão. O pedido fica registrado para o Melhor Casa retornar. O teste de {PLAN.trialDays} dias também pode começar agora, sem cartão.
+        <div className="mx-auto max-w-3xl px-4">
+          <h2 className="font-serif text-3xl">Peça uma demonstração</h2>
+          <p className="mt-3 text-muted-foreground">
+            O pedido de acesso é pelo WhatsApp do Luan. A conta criada no site fica pendente até ele liberar o teste de {PLAN.trialDays} dias ou o plano.
+          </p>
+          <WhatsAppButton mode="demo" className="mt-6 bg-casa-clay text-white hover:bg-casa-clay/90" size="lg">
+            Peça uma demonstração
+          </WhatsAppButton>
+          {config?.checkoutUrl && (
+            <p className="mt-4 text-sm">
+              Já foi liberado e quer assinar? <a className="underline" href={config.checkoutUrl}>Pagar {PLAN.priceLabel}/{PLAN.period} na Hotmart</a>. Use o mesmo e-mail do cadastro.
             </p>
-            {config?.checkoutUrl && (
-              <p className="mt-4 text-sm">
-                Já quer assinar? <a className="underline" href={config.checkoutUrl}>Pagar {PLAN.priceLabel}/{PLAN.period} na Hotmart</a>. Use o mesmo e-mail do cadastro.
-              </p>
-            )}
-          </div>
-          {sent ? (
-            <p className="rounded-2xl bg-white p-6">Pedido recebido. Vamos responder no e-mail informado.</p>
-          ) : (
-            <form onSubmit={onDemo} className="space-y-3 rounded-2xl bg-white p-6">
-              <Input name="name" required placeholder="Nome" aria-label="Nome" />
-              <Input name="email" type="email" required placeholder="E-mail" aria-label="E-mail" />
-              <Input name="phone" placeholder="Telefone (opcional)" aria-label="Telefone" />
-              <Textarea name="message" placeholder="O que você quer ver na demonstração?" aria-label="Mensagem" />
-              <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
-              <Button type="submit" disabled={pending} className="w-full bg-casa-clay text-white hover:bg-casa-clay/90">
-                {pending ? "Enviando…" : "Peça uma demonstração"}
-              </Button>
-            </form>
           )}
         </div>
       </section>

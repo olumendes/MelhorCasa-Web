@@ -8,6 +8,8 @@ import { usePageTitle } from "@/lib/title";
 import { Button } from "@/components/ui/button";
 
 const STATUS: Record<string, string> = {
+  pending: "Aguardando liberação",
+  blocked: "Bloqueada",
   trial: "Teste grátis",
   active: "Assinatura ativa",
   past_due: "Pagamento em atraso",
@@ -16,13 +18,14 @@ const STATUS: Record<string, string> = {
 
 export default function Conta() {
   usePageTitle("Conta");
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [leads, setLeads] = useState<LeadRecord[] | null>(null);
 
   useEffect(() => {
     loadConfig().then(setConfig).catch(() => setConfig(null));
-  }, []);
+    refresh().catch(() => undefined);
+  }, [refresh]);
 
   useEffect(() => {
     if (!me?.isAdmin) return;

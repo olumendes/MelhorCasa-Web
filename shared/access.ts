@@ -5,6 +5,7 @@ export function hasAccess(
   trialEndsAt: string | null,
   now = Date.now(),
 ): boolean {
+  if (status === "pending" || status === "blocked") return false;
   if (status === "active") return true;
   if (status === "trial") {
     if (!trialEndsAt) return true;

@@ -8,10 +8,12 @@ export interface PagesEnv {
   HOTMART_PRODUCT_ID?: string;
   ADMIN_EMAILS?: string;
   SEED_DEMO?: string;
+  WHATSAPP_ACCESS_NUMBER?: string;
 }
 
-let cached: { key: string; fetch: (request: Request) => Promise<Response> } | null = null;
-
+// O binding de D1 ou do SQLite em Durable Object vale só para a requisição
+// atual. Guardar o adaptador da primeira chamada e reutilizar nas seguintes
+// quebra o login no Worker de teste ("Erro interno").
 export async function handlePagesRequest(context: { request: Request; env: PagesEnv }): Promise<Response> {
   if (!context.env?.DB) {
     return Response.json(
@@ -19,11 +21,6 @@ export async function handlePagesRequest(context: { request: Request; env: Pages
       { status: 500 },
     );
   }
-  const options = optionsFromEnv(context.env);
-  const key = JSON.stringify([options.seedDemo, options.hotmartCheckoutUrl, options.hotmartProductId, options.adminEmails, Boolean(options.hotmartHottok)]);
-  if (!cached || cached.key !== key) {
-    const app = createApp(d1Adapter(context.env.DB), options);
-    cached = { key, fetch: (request) => Promise.resolve(app.fetch(request)) };
-  }
-  return cached.fetch(context.request);
+  const app = createApp(d1Adapter(context.env.DB), optionsFromEnv(context.env));
+  return Promise.resolve(app.fetch(context.request));
 }

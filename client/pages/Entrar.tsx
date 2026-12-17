@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { ApiError, api } from "@/lib/api";
 import { loadConfig, type PublicConfig } from "@/lib/config";
+import { pathAfterAuth } from "@/lib/destination";
 import { useSession } from "@/lib/session";
 import { usePageTitle } from "@/lib/title";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -23,15 +24,15 @@ export default function Entrar() {
     loadConfig().then(setConfig).catch(() => setConfig(null));
   }, []);
 
-  if (!loading && me) return <Navigate to="/app" replace />;
+  if (!loading && me) return <Navigate to={pathAfterAuth(me)} replace />;
 
   async function submit(nextEmail = email, nextPassword = password) {
     setPending(true);
     try {
       await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: nextEmail, password: nextPassword }) });
-      await refresh();
-      const from = (location.state as { from?: string } | null)?.from || "/app";
-      navigate(from);
+      const session = await refresh();
+      const requested = (location.state as { from?: string } | null)?.from;
+      navigate(session ? pathAfterAuth(session, requested) : "/entrar");
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Não foi possível entrar");
     } finally {

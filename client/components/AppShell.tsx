@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { pathAfterAuth } from "@/lib/destination";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Mark } from "@/components/SiteHeader";
@@ -17,10 +18,9 @@ const LINKS = [
 
 export function RequireAuth() {
   const { loading, me } = useSession();
-  const location = useLocation();
   if (loading) return <p className="p-8 text-center">Carregando…</p>;
   if (!me) return <Navigate to="/entrar" replace state={{ from: location.pathname }} />;
-  if (!me.account.access && location.pathname !== "/app/conta") return <Navigate to="/app/conta" replace />;
+  if (!me.account.access) return <Navigate to={pathAfterAuth(me)} replace />;
   return <AppShell />;
 }
 
@@ -37,6 +37,7 @@ function AppShell() {
 
   if (!me) return null;
   const links = me.user.role === "owner" ? [...LINKS, ["/app/clientes", "Clientes"]] : [...LINKS];
+  if (me.isAdmin) links.push(["/app/acessos", "Acessos"]);
   links.push(["/app/conta", "Conta"]);
 
   return (

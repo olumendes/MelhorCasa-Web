@@ -1,5 +1,5 @@
 export type UserRole = "owner" | "client";
-export type SubscriptionStatus = "trial" | "active" | "past_due" | "canceled";
+export type SubscriptionStatus = "pending" | "blocked" | "trial" | "active" | "past_due" | "canceled";
 export type PropertyOrigin = "manual" | "planilha" | "caixa";
 export type ReactionKind = "like" | "dislike";
 
