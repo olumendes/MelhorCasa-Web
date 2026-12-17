@@ -1,6 +1,10 @@
 {
-  "name": "fusion-starter",
+  "name": "melhor-casa",
   "private": true,
+  "description": "Carteira do corretor, match com clientes e leilões da Caixa.",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "pkg": {
     "assets": [
@@ -22,6 +26,7 @@
   },
   "dependencies": {
     "express": "^4.18.2",
+    "hono": "^4.7.11",
     "xlsx": "^0.18.5",
     "zod": "^3.23.8"
   },

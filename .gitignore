@@ -24,3 +24,14 @@ dist-ssr
 *.sw?
 
 .config/
+
+.env
+.env.*
+!.env.example
+.dev.vars
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+.wrangler/
